@@ -1,0 +1,855 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SILKYSINGZ GEOAI | Gambia Census Gradient Descent Explorer</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@turf/turf@7.2.0/turf.min.js"></script>
+
+<style>
+:root{
+ --navy:#071a35;--navy2:#102d52;--blue:#1769aa;
+ --red:#CE1126;--green:#3A7728;--flagblue:#0C1C8C;
+ --teal:#12a89d;--orange:#f28b42;--purple:#805ad5;
+ --bg:#edf2f8;--panel:#fff;--text:#203047;--muted:#718096;
+ --border:#dce5ef;--shadow:0 5px 18px rgba(10,35,65,.08)
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font-family:Inter,Segoe UI,Arial,sans-serif;color:var(--text)}
+header{
+ background:linear-gradient(110deg,#071a35,#123d69 65%,#087f8c);
+ color:white;padding:17px 22px;border-bottom:5px solid var(--red)
+}
+.brand{display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap}
+.brand h1{font-size:21px;margin:0;font-weight:800;letter-spacing:.5px}
+.brand p{font-size:11px;margin:6px 0 0;color:#d5e8f5}
+.flag{display:flex;width:72px;height:28px;flex-direction:column;border:1px solid #ffffff55}
+.flag i{height:20%;display:block}
+.flag i:nth-child(1){background:#CE1126}
+.flag i:nth-child(2),.flag i:nth-child(4){background:white}
+.flag i:nth-child(3){background:#0C1C8C}
+.flag i:nth-child(5){background:#3A7728}
+.topline{display:flex;gap:8px;align-items:center}
+.status{font-size:11px;background:#ffffff18;padding:7px 10px;border-radius:6px}
+main{
+ display:grid;grid-template-columns:minmax(260px,1fr) minmax(350px,1fr) minmax(280px,1fr);
+ gap:12px;padding:12px;height:calc(100vh - 105px);min-height:680px
+}
+.panel{background:white;border:1px solid var(--border);border-radius:11px;box-shadow:var(--shadow);min-width:0;overflow:hidden;display:flex;flex-direction:column}
+.panel-head{padding:12px 14px;background:#f8fbff;border-bottom:1px solid var(--border)}
+.panel-head h2{font-size:13px;margin:0;color:#173b62;text-transform:uppercase;letter-spacing:.6px}
+.panel-head p{font-size:10px;color:var(--muted);margin:5px 0 0}
+.panel-body{padding:13px;overflow-y:auto;min-height:0;flex:1}
+.section{border-bottom:1px solid #e8edf3;padding-bottom:13px;margin-bottom:13px}
+.section:last-child{border:0}
+.section h3{font-size:12px;margin:0 0 10px;color:#24486d}
+label{display:block;font-size:10px;font-weight:700;color:#61748a;margin:9px 0 5px}
+input,select,button{
+ font:inherit;border-radius:6px;border:1px solid #d6e0eb;padding:9px;
+ width:100%;background:white;color:#24364b;font-size:11px
+}
+input[type=file]{padding:7px}
+input[type=checkbox]{width:auto}
+button{cursor:pointer;font-weight:700;background:#123d69;color:white;border:0;transition:.2s}
+button:hover{filter:brightness(1.13)}
+button.secondary{background:#e8f1fa;color:#17466f;border:1px solid #d2e0ee}
+button.green{background:#27814b}
+button.orange{background:#e57d35}
+button.red{background:#b72c3a}
+button:disabled{opacity:.45;cursor:not-allowed}
+.btnrow{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px}
+.small{font-size:10px;color:var(--muted);line-height:1.5}
+.note{padding:9px;background:#f1f7fc;border-left:3px solid var(--teal);font-size:10px;line-height:1.5;border-radius:4px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kpi{padding:10px;border-radius:8px;background:#f0f6fc;border:1px solid #e2ebf4}
+.kpi span{font-size:9px;color:#667c91;display:block}
+.kpi strong{font-size:19px;color:#123d69;display:block;margin-top:4px;overflow-wrap:anywhere}
+.kpi.red{background:#fff2f3}.kpi.red strong{color:var(--red)}
+.kpi.green{background:#eff9f1}.kpi.green strong{color:var(--green)}
+.kpi.orange{background:#fff6ec}.kpi.orange strong{color:#bd6524}
+#map{height:100%;min-height:300px;width:100%;background:#e6edf2}
+.mapwrap{position:relative;flex:1;min-height:0}
+.maplegend{position:absolute;z-index:500;bottom:15px;left:12px;background:#fff;padding:9px 11px;border-radius:7px;box-shadow:var(--shadow);font-size:10px;max-width:180px}
+.legendbar{height:9px;width:140px;background:linear-gradient(90deg,#eff6ff,#60a5fa,#1d4ed8,#7c3aed);margin:6px 0}
+.chartbox{height:205px;position:relative;margin:8px 0 15px}
+.chartbox.tall{height:245px}
+.chartbox canvas{max-width:100%}
+.tablewrap{overflow:auto;max-height:250px}
+table{border-collapse:collapse;width:100%;font-size:10px}
+th,td{padding:7px;border-bottom:1px solid #e7edf3;text-align:right;white-space:nowrap}
+th{background:#f3f7fb;color:#31516f;position:sticky;top:0}
+td:first-child,th:first-child{text-align:left}
+.badge{display:inline-block;padding:4px 7px;border-radius:5px;font-size:9px;background:#e7f2ff;color:#17558b}
+.badge.ok{background:#e7f6e9;color:#26723b}
+.badge.warn{background:#fff2e5;color:#a65a1c}
+footer{padding:9px 16px;background:#071a35;color:#c6d7e8;font-size:10px;text-align:center}
+footer strong{color:white}
+@media(max-width:1050px){
+ main{height:auto;min-height:0;grid-template-columns:1fr}
+ .panel{min-height:500px}
+ .panel.map-panel{min-height:570px}
+}
+@media(max-width:600px){header{padding:14px}main{padding:7px;gap:8px}.brand h1{font-size:17px}}
+</style>
+</head>
+
+<body>
+<header>
+ <div class="brand">
+  <div>
+   <h1>SILKYSINGZ GEOAI | GAMBIA CENSUS OPTIMISATION STUDIO</h1>
+   <p>Enumeration Area Analytics • Gradient Descent • Statistical Learning • Spatial Intelligence</p>
+  </div>
+  <div class="topline">
+   <div class="status" id="loadStatus">Connecting to census repository…</div>
+   <div class="flag" title="The Gambia flag"><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+ </div>
+</header>
+
+<main>
+<!-- LEFT: DATA AND MODEL CONTROLS -->
+<section class="panel">
+ <div class="panel-head">
+  <h2>01 | Data & model controls</h2>
+  <p>Load EA geography, select census variables and configure optimisation.</p>
+ </div>
+ <div class="panel-body">
+
+  <div class="section">
+   <h3>Data source</h3>
+   <label>Load GeoJSON</label>
+   <input type="file" id="geoFile" accept=".json,.geojson">
+   <label>Or load CSV census table</label>
+   <input type="file" id="csvFile" accept=".csv,.txt">
+   <label>Remote GeoJSON URL</label>
+   <input id="urlInput" value="https://raw.githubusercontent.com/silkysingz94-oss/GAMBIA-GEO-SPATIAL-INTELLIGENCE-EXPLORER/main/Census_EAs_Geo.json">
+   <div class="btnrow">
+    <button id="loadUrlBtn">Load URL</button>
+    <button class="secondary" id="reloadBtn">Reload repository</button>
+   </div>
+   <p class="small" id="dataMessage">Waiting for EA data.</p>
+  </div>
+
+  <div class="section">
+   <h3>Administrative selection</h3>
+   <label>Local Government Area</label>
+   <select id="lgaSelect"><option value="">All LGAs</option></select>
+   <label>District</label>
+   <select id="districtSelect"><option value="">All districts</option></select>
+   <label>Ward</label>
+   <select id="wardSelect"><option value="">All wards</option></select>
+   <label>Enumeration Area</label>
+   <select id="eaSelect"><option value="">All EAs</option></select>
+   <button class="secondary" id="clearFilters" style="margin-top:9px">Clear geographic filters</button>
+  </div>
+
+  <div class="section">
+   <h3>Regression configuration</h3>
+   <label>Dependent variable (Y)</label>
+   <select id="targetSelect"><option value="">Load data first</option></select>
+   <label>Predictor variable (X)</label>
+   <select id="featureSelect"><option value="">Load data first</option></select>
+   <label>Second predictor (optional)</label>
+   <select id="feature2Select"><option value="">None</option></select>
+   <div class="note">The model uses the selected EA-level attributes. A predictor should have a meaningful statistical relationship with the target. Avoid using identifiers as predictors.</div>
+  </div>
+
+  <div class="section">
+   <h3>Optimisation settings</h3>
+   <label>Optimisation algorithm</label>
+   <select id="algorithm">
+    <option value="batch">Batch Gradient Descent</option>
+    <option value="sgd">Stochastic Gradient Descent</option>
+    <option value="mini">Mini-Batch Gradient Descent</option>
+   </select>
+   <label>Learning rate</label>
+   <input type="number" id="learningRate" value="0.03" min="0.00001" max="10" step="0.005">
+   <label>Iterations / epochs</label>
+   <input type="number" id="epochs" value="250" min="10" max="5000" step="10">
+   <label>Mini-batch size</label>
+   <input type="number" id="batchSize" value="32" min="2" max="512">
+   <label>Train/test split (%)</label>
+   <input type="number" id="trainSplit" value="80" min="50" max="95">
+   <label>Random seed</label>
+   <input type="number" id="seed" value="42">
+   <div class="btnrow">
+    <button class="green" id="runBtn">Run model</button>
+    <button class="orange" id="compareBtn">Compare optimisers</button>
+   </div>
+   <button class="secondary" id="resetBtn" style="margin-top:7px">Reset model outputs</button>
+  </div>
+
+  <div class="section">
+   <h3>Export</h3>
+   <div class="btnrow">
+    <button class="secondary" id="exportPred">Export predictions CSV</button>
+    <button class="secondary" id="exportGeo">Export results GeoJSON</button>
+   </div>
+   <button class="secondary" id="exportMetrics" style="margin-top:7px">Export model metrics</button>
+  </div>
+ </div>
+</section>
+
+<!-- CENTRE: MAP -->
+<section class="panel map-panel">
+ <div class="panel-head">
+  <h2>02 | Spatial distribution of census EAs</h2>
+  <p>Geographic context for the selected target variable and model predictions.</p>
+ </div>
+ <div class="mapwrap">
+  <div id="map"></div>
+  <div class="maplegend">
+   <strong id="legendTitle">Selected variable</strong>
+   <div class="legendbar"></div>
+   <div style="display:flex;justify-content:space-between"><span>Lower</span><span>Higher</span></div>
+   <div class="small" id="mapCount">No EA data loaded</div>
+  </div>
+ </div>
+ <div style="padding:9px 12px;border-top:1px solid var(--border);display:flex;gap:7px;flex-wrap:wrap">
+  <select id="mapVariable" style="max-width:220px">
+   <option value="">Select map variable</option>
+  </select>
+  <select id="baseMap" style="max-width:180px">
+   <option value="osm">OpenStreetMap</option>
+   <option value="sat">Esri Satellite</option>
+   <option value="hybrid">Esri Hybrid</option>
+   <option value="terrain">Terrain</option>
+   <option value="light">Carto Light</option>
+   <option value="dark">Carto Dark</option>
+  </select>
+  <button class="secondary" id="fitMap" style="width:auto">Zoom to data</button>
+ </div>
+</section>
+
+<!-- RIGHT: ANALYTICS -->
+<section class="panel">
+ <div class="panel-head">
+  <h2>03 | Statistical analytics</h2>
+  <p>Model convergence, predictive accuracy and residual behaviour.</p>
+ </div>
+ <div class="panel-body">
+
+  <div class="section">
+   <h3>Dataset overview</h3>
+   <div class="kpis">
+    <div class="kpi"><span>Selected EAs</span><strong id="kpiEA">0</strong></div>
+    <div class="kpi"><span>Valid observations</span><strong id="kpiN">0</strong></div>
+    <div class="kpi green"><span>Training R²</span><strong id="kpiR2">—</strong></div>
+    <div class="kpi orange"><span>Test RMSE</span><strong id="kpiRMSE">—</strong></div>
+    <div class="kpi red"><span>Test MAE</span><strong id="kpiMAE">—</strong></div>
+    <div class="kpi"><span>Test observations</span><strong id="kpiTest">0</strong></div>
+   </div>
+  </div>
+
+  <div class="section">
+   <h3>Optimisation performance</h3>
+   <div class="chartbox"><canvas id="lossChart"></canvas></div>
+   <div class="small" id="convergenceText">Run an optimisation to view the loss curve.</div>
+  </div>
+
+  <div class="section">
+   <h3>Actual versus predicted</h3>
+   <div class="chartbox"><canvas id="scatterChart"></canvas></div>
+  </div>
+
+  <div class="section">
+   <h3>Residual diagnostics</h3>
+   <div class="chartbox"><canvas id="residualChart"></canvas></div>
+   <div class="small" id="residualText">Residuals are actual minus predicted values.</div>
+  </div>
+
+  <div class="section">
+   <h3>Optimizer comparison</h3>
+   <div class="chartbox"><canvas id="compareChart"></canvas></div>
+   <div class="tablewrap">
+    <table>
+     <thead><tr><th>Algorithm</th><th>RMSE</th><th>MAE</th><th>R²</th><th>Epochs</th></tr></thead>
+     <tbody id="metricsTable"><tr><td colspan="5">No model results yet.</td></tr></tbody>
+    </table>
+   </div>
+  </div>
+
+  <div class="section">
+   <h3>Model parameters</h3>
+   <div id="parameterOutput" class="note">Model coefficients will appear here after training.</div>
+  </div>
+
+  <div class="section">
+   <h3>Optimisation interpretation</h3>
+   <div id="interpretation" class="note">Select census variables and run the model to generate an interpretation.</div>
+  </div>
+
+ </div>
+</section>
+</main>
+
+<footer>
+ <strong>Produced by Ansu Singhateh</strong> |
+ GIS Analyst | GIS / Cartography Unit | Gambia Bureau of Statistics |
+ SILKYSINGZ GEOAI • Research and educational use
+</footer>
+
+<script>
+/* =========================================================
+   SILKYSINGZ GEOAI
+   GAMBIA CENSUS GRADIENT DESCENT EXPLORER
+
+   The app analyses actual loaded census attributes.
+   It does not create synthetic census observations.
+========================================================= */
+
+const RAW_URL =
+"https://raw.githubusercontent.com/silkysingz94-oss/GAMBIA-GEO-SPATIAL-INTELLIGENCE-EXPLORER/main/Census_EAs_Geo.json";
+
+const CDN_URL =
+"https://cdn.jsdelivr.net/gh/silkysingz94-oss/GAMBIA-GEO-SPATIAL-INTELLIGENCE-EXPLORER@main/Census_EAs_Geo.json";
+
+let geoData=null;
+let allRows=[];
+let filteredRows=[];
+let numericFields=[];
+let modelResults=[];
+let latestResult=null;
+let charts={};
+let map,eaLayer,baseLayers={};
+
+const $=id=>document.getElementById(id);
+const fmt=(x,d=3)=>Number.isFinite(x)?x.toLocaleString(undefined,{maximumFractionDigits:d}):"—";
+const norm=s=>String(s??"").trim().toLowerCase();
+
+function setStatus(msg){$("loadStatus").textContent=msg}
+function message(msg){$("dataMessage").textContent=msg}
+
+function getProps(f){return f.properties||{}}
+function getField(obj,name){
+ const key=Object.keys(obj).find(k=>norm(k)===norm(name));
+ return key===undefined?undefined:obj[key];
+}
+function numeric(v){
+ if(v===null||v===undefined||v==="")return NaN;
+ if(typeof v==="number")return Number.isFinite(v)?v:NaN;
+ const n=Number(String(v).replace(/,/g,""));
+ return Number.isFinite(n)?n:NaN;
+}
+function escapeHTML(s){
+ return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+function initMap(){
+ map=L.map("map",{preferCanvas:true,zoomControl:true}).setView([13.45,-15.5],8);
+ baseLayers.osm=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"});
+ baseLayers.sat=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Esri"});
+ baseLayers.hybrid=L.layerGroup([
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19}),
+  L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",{maxZoom:19})
+ ]);
+ baseLayers.terrain=L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",{maxZoom:17,attribution:"© OpenTopoMap"});
+ baseLayers.light=L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",{maxZoom:19});
+ baseLayers.dark=L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",{maxZoom:19});
+ baseLayers.osm.addTo(map);
+}
+initMap();
+
+function addBase(name){
+ Object.values(baseLayers).forEach(l=>{if(map.hasLayer(l))map.removeLayer(l)});
+ baseLayers[name].addTo(map);
+}
+$("baseMap").addEventListener("change",e=>addBase(e.target.value));
+
+async function loadRemote(url){
+ setStatus("Loading census data…");
+ message("Attempting to retrieve EA geography.");
+ try{
+  const response=await fetch(url,{cache:"no-store"});
+  if(!response.ok)throw new Error("HTTP "+response.status);
+  const json=await response.json();
+  acceptGeoJSON(json,"Remote GeoJSON");
+ }catch(e){
+  throw e;
+ }
+}
+async function loadRepository(){
+ try{await loadRemote(RAW_URL)}
+ catch(e){
+  console.warn("Primary repository URL failed:",e);
+  try{await loadRemote(CDN_URL)}
+  catch(e2){
+   setStatus("Repository unavailable");
+   message("Automatic loading failed. Check the repository URL or upload Census_EAs_Geo.json manually. "+e2.message);
+  }
+ }
+}
+$("loadUrlBtn").onclick=async()=>{
+ try{await loadRemote($("urlInput").value.trim())}
+ catch(e){message("Could not load URL: "+e.message);setStatus("Load failed")}
+};
+$("reloadBtn").onclick=loadRepository;
+
+$("geoFile").addEventListener("change",async e=>{
+ const file=e.target.files[0];if(!file)return;
+ try{acceptGeoJSON(JSON.parse(await file.text()),file.name)}
+ catch(err){message("Invalid GeoJSON: "+err.message)}
+});
+$("csvFile").addEventListener("change",async e=>{
+ const file=e.target.files[0];if(!file)return;
+ try{acceptCSV(await file.text(),file.name)}
+ catch(err){message("CSV error: "+err.message)}
+});
+
+function acceptGeoJSON(json,source){
+ if(!json||!Array.isArray(json.features))throw new Error("The file is not a valid GeoJSON FeatureCollection.");
+ geoData=json;
+ allRows=json.features.map((f,i)=>({
+  id:i,properties:getProps(f),feature:f
+ }));
+ afterLoad(source);
+}
+function parseCSV(text){
+ const lines=text.replace(/^\uFEFF/,"").split(/\r?\n/).filter(x=>x.trim());
+ if(!lines.length)return [];
+ const parseLine=line=>{
+  const out=[];let cur="",quote=false;
+  for(let i=0;i<line.length;i++){
+   const c=line[i];
+   if(c==='"'&&line[i+1]==='"'&&quote){cur+='"';i++}
+   else if(c==='"')quote=!quote;
+   else if(c===","&&!quote){out.push(cur);cur=""}
+   else cur+=c;
+  }
+  out.push(cur);return out;
+ };
+ const headers=parseLine(lines[0]).map(x=>x.trim());
+ return lines.slice(1).map(line=>{
+  const vals=parseLine(line),obj={};
+  headers.forEach((h,i)=>obj[h]=vals[i]??"");
+  return obj;
+ });
+}
+function acceptCSV(text,source){
+ const records=parseCSV(text);
+ if(!records.length)throw new Error("No CSV records found.");
+ allRows=records.map((p,i)=>({id:i,properties:p,feature:null}));
+ geoData=null;
+ afterLoad(source+" (table only)");
+}
+
+function afterLoad(source){
+ if(!allRows.length)throw new Error("No records were found.");
+ detectNumericFields();
+ populateVariableSelects();
+ populateAdminFilters();
+ filteredRows=[...allRows];
+ updateKpis();
+ drawMap();
+ setStatus("Data loaded");
+ message(source+": "+allRows.length.toLocaleString()+" records. Numeric fields detected: "+numericFields.length+".");
+ $("mapCount").textContent=allRows.length.toLocaleString()+" records";
+ resetOutputs();
+}
+
+function detectNumericFields(){
+ const counts={};
+ allRows.slice(0,Math.min(allRows.length,3000)).forEach(r=>{
+  Object.entries(r.properties).forEach(([k,v])=>{
+   if(Number.isFinite(numeric(v)))counts[k]=(counts[k]||0)+1;
+  });
+ });
+ numericFields=Object.keys(counts).filter(k=>counts[k]>=Math.min(5,allRows.length*.1));
+ numericFields.sort((a,b)=>(counts[b]||0)-(counts[a]||0));
+}
+function fillSelect(id,items,placeholder){
+ const el=$(id),old=el.value;
+ el.innerHTML="";
+ const first=document.createElement("option");
+ first.value="";first.textContent=placeholder;el.appendChild(first);
+ items.forEach(v=>{
+  const o=document.createElement("option");o.value=v;o.textContent=v;el.appendChild(o);
+ });
+ if(items.includes(old))el.value=old;
+}
+function populateVariableSelects(){
+ fillSelect("targetSelect",numericFields,"Choose target variable");
+ fillSelect("featureSelect",numericFields,"Choose predictor");
+ fillSelect("feature2Select",numericFields,"None");
+ fillSelect("mapVariable",numericFields,"Choose map variable");
+ if(numericFields.length){
+  const targetGuess=numericFields.find(k=>/pop|population/i.test(k));
+  const hhGuess=numericFields.find(k=>/hh|household/i.test(k));
+  const areaGuess=numericFields.find(k=>/area/i.test(k));
+  $("targetSelect").value=targetGuess||numericFields[0];
+  $("featureSelect").value=hhGuess||numericFields.find(k=>k!==$("targetSelect").value)||"";
+  $("feature2Select").value=areaGuess||"";
+  $("mapVariable").value=$("targetSelect").value;
+ }
+}
+function propValue(r,key){return getField(r.properties,key)}
+function uniqueValues(field){
+ return [...new Set(allRows.map(r=>String(propValue(r,field)??"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+}
+function findAdminField(regex){
+ const keys=Object.keys(allRows[0]?.properties||{});
+ return keys.find(k=>regex.test(norm(k)))||null;
+}
+const adminFields={
+ lga:null,district:null,ward:null,ea:null
+};
+function populateAdminFilters(){
+ adminFields.lga=findAdminField(/^(lganame|lga|region|regionname)$/);
+ adminFields.district=findAdminField(/^(distname|district|districtname)$/);
+ adminFields.ward=findAdminField(/^(wardname|ward)$/);
+ adminFields.ea=findAdminField(/^(eaname|ea_code|ea_code_?id|ea)$/);
+ fillSelect("lgaSelect",adminFields.lga?uniqueValues(adminFields.lga):[],"All LGAs");
+ updateDistrictOptions();updateWardOptions();updateEAOptions();
+}
+function updateDistrictOptions(){
+ const lga=$("lgaSelect").value;
+ const rows=allRows.filter(r=>!lga||String(propValue(r,adminFields.lga))===lga);
+ const vals=adminFields.district?[...new Set(rows.map(r=>String(propValue(r,adminFields.district)??"").trim()).filter(Boolean))].sort():[];
+ fillSelect("districtSelect",vals,"All districts");
+}
+function updateWardOptions(){
+ const lga=$("lgaSelect").value,d=$("districtSelect").value;
+ const rows=allRows.filter(r=>(!lga||String(propValue(r,adminFields.lga))===lga)&&(!d||String(propValue(r,adminFields.district))===d));
+ const vals=adminFields.ward?[...new Set(rows.map(r=>String(propValue(r,adminFields.ward)??"").trim()).filter(Boolean))].sort():[];
+ fillSelect("wardSelect",vals,"All wards");
+}
+function updateEAOptions(){
+ const lga=$("lgaSelect").value,d=$("districtSelect").value,w=$("wardSelect").value;
+ const rows=allRows.filter(r=>(!lga||String(propValue(r,adminFields.lga))===lga)&&(!d||String(propValue(r,adminFields.district))===d)&&(!w||String(propValue(r,adminFields.ward))===w));
+ const vals=adminFields.ea?[...new Set(rows.map(r=>String(propValue(r,adminFields.ea)??"").trim()).filter(Boolean))].sort():[];
+ fillSelect("eaSelect",vals,"All EAs");
+}
+function applyFilters(){
+ const l=$("lgaSelect").value,d=$("districtSelect").value,w=$("wardSelect").value,e=$("eaSelect").value;
+ filteredRows=allRows.filter(r=>
+  (!l||String(propValue(r,adminFields.lga))===l)&&
+  (!d||String(propValue(r,adminFields.district))===d)&&
+  (!w||String(propValue(r,adminFields.ward))===w)&&
+  (!e||String(propValue(r,adminFields.ea))===e)
+ );
+ updateKpis();drawMap();
+}
+$("lgaSelect").onchange=()=>{updateDistrictOptions();updateWardOptions();updateEAOptions();applyFilters()};
+$("districtSelect").onchange=()=>{updateWardOptions();updateEAOptions();applyFilters()};
+$("wardSelect").onchange=()=>{updateEAOptions();applyFilters()};
+$("eaSelect").onchange=applyFilters;
+$("clearFilters").onclick=()=>{
+ ["lgaSelect","districtSelect","wardSelect","eaSelect"].forEach(id=>$(id).value="");
+ updateDistrictOptions();updateWardOptions();updateEAOptions();applyFilters();
+};
+
+function updateKpis(){
+ $("kpiEA").textContent=filteredRows.length.toLocaleString();
+ $("kpiN").textContent="0";
+ $("kpiTest").textContent="0";
+ $("mapCount").textContent=filteredRows.length.toLocaleString()+" selected records";
+}
+function getMapValue(r){
+ const field=$("mapVariable").value;
+ if(latestResult&&field==="__prediction__"){
+  return latestResult.predictionById.get(r.id);
+ }
+ return numeric(propValue(r,field));
+}
+function colour(value,min,max){
+ if(!Number.isFinite(value))return "#b8c4d1";
+ const t=max===min?.5:Math.max(0,Math.min(1,(value-min)/(max-min)));
+ const stops=[[239,246,255],[96,165,250],[29,78,216],[124,58,237]];
+ const z=t*(stops.length-1),i=Math.min(2,Math.floor(z)),f=z-i;
+ const rgb=stops[i].map((v,j)=>Math.round(v*(1-f)+stops[i+1][j]*f));
+ return `rgb(${rgb.join(",")})`;
+}
+function drawMap(){
+ if(eaLayer){map.removeLayer(eaLayer);eaLayer=null}
+ if(!geoData)return;
+ const features=filteredRows.map(r=>r.feature).filter(Boolean);
+ if(!features.length)return;
+ const field=$("mapVariable").value;
+ const vals=filteredRows.map(getMapValue).filter(Number.isFinite);
+ const min=Math.min(...vals),max=Math.max(...vals);
+ $("legendTitle").textContent=field==="__prediction__"?"Model prediction":field||"Selected variable";
+ eaLayer=L.geoJSON(features,{
+  style:f=>{
+   const row=filteredRows.find(r=>r.feature===f);
+   const v=row?getMapValue(row):NaN;
+   return {color:"#ffffff",weight:.7,fillColor:colour(v,min,max),fillOpacity:.78};
+  },
+  onEachFeature:(f,layer)=>{
+   const p=f.properties||{};
+   const row=filteredRows.find(r=>r.feature===f);
+   const v=row?getMapValue(row):NaN;
+   const title=adminFields.ea?propValue(row,adminFields.ea):"EA";
+   const lga=adminFields.lga?propValue(row,adminFields.lga):"";
+   const district=adminFields.district?propValue(row,adminFields.district):"";
+   layer.bindPopup(`<b>${escapeHTML(title||"Enumeration Area")}</b><br>${escapeHTML(lga||"")} ${escapeHTML(district||"")}<br><b>${escapeHTML(field||"Value")}:</b> ${fmt(v,3)}`);
+  }
+ }).addTo(map);
+ $("mapCount").textContent=features.length.toLocaleString()+" mapped EAs";
+ try{map.fitBounds(eaLayer.getBounds(),{padding:[15,15],maxZoom:12})}catch(e){}
+}
+$("mapVariable").onchange=drawMap;
+$("fitMap").onclick=()=>{
+ if(eaLayer){try{map.fitBounds(eaLayer.getBounds(),{padding:[15,15]})}catch(e){}}
+};
+
+function seededRandom(seed){
+ let x=seed>>>0;
+ return ()=>{x=(1664525*x+1013904223)>>>0;return x/4294967296};
+}
+function shuffle(arr,rng){
+ const a=[...arr];
+ for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+ return a;
+}
+function prepareDataset(){
+ const target=$("targetSelect").value;
+ const f1=$("featureSelect").value;
+ const f2=$("feature2Select").value;
+ if(!target||!f1)throw new Error("Select a target and at least one predictor.");
+ if(target===f1||target===f2||(!f2&&false))throw new Error("The target and predictors must be different variables.");
+ const fields=[f1,...(f2?[f2]:[])];
+ const rows=filteredRows.map(r=>{
+  const y=numeric(propValue(r,target));
+  const xs=fields.map(f=>numeric(propValue(r,f)));
+  return {id:r.id,feature:r.feature,properties:r.properties,y,xs};
+ }).filter(r=>Number.isFinite(r.y)&&r.xs.every(Number.isFinite));
+ if(rows.length<12)throw new Error("At least 12 complete observations are required for this demonstration. Valid rows: "+rows.length);
+ const means=fields.map((_,j)=>rows.reduce((s,r)=>s+r.xs[j],0)/rows.length);
+ const stds=fields.map((_,j)=>{
+  const v=rows.reduce((s,r)=>s+(r.xs[j]-means[j])**2,0)/rows.length;
+  return Math.sqrt(v)||1;
+ });
+ const ym=rows.reduce((s,r)=>s+r.y,0)/rows.length;
+ const ys=Math.sqrt(rows.reduce((s,r)=>s+(r.y-ym)**2,0)/rows.length)||1;
+ const data=rows.map(r=>({
+  ...r,x:[1,...r.xs.map((v,j)=>(v-means[j])/stds[j])],yn:(r.y-ym)/ys
+ }));
+ const rng=seededRandom(Number($("seed").value)||42);
+ const shuffled=shuffle(data,rng);
+ const split=Math.floor(shuffled.length*(Number($("trainSplit").value)/100));
+ return {
+  data,train:shuffled.slice(0,split),test:shuffled.slice(split),
+  fields,target,means,stds,ym,ys,all:rows
+ };
+}
+
+function predict(theta,x){return theta.reduce((s,t,i)=>s+t*x[i],0)}
+function loss(theta,data){
+ if(!data.length)return NaN;
+ return data.reduce((s,r)=>s+(predict(theta,r.x)-r.yn)**2,0)/(2*data.length);
+}
+function gradient(theta,data){
+ const g=theta.map(()=>0);
+ data.forEach(r=>{
+  const err=predict(theta,r.x)-r.yn;
+  for(let j=0;j<g.length;j++)g[j]+=err*r.x[j]/data.length;
+ });
+ return g;
+}
+function trainModel(dataset,algorithm,opts={}){
+ const {train}=dataset;
+ let theta=Array(dataset.fields.length+1).fill(0);
+ const lr=opts.lr??Number($("learningRate").value);
+ const epochs=opts.epochs??Number($("epochs").value);
+ const batchSize=opts.batchSize??Number($("batchSize").value);
+ const rng=seededRandom((Number($("seed").value)||42)+(algorithm==="sgd"?101:algorithm==="mini"?202:303));
+ const history=[];
+ let steps=0;
+ for(let ep=0;ep<epochs;ep++){
+  let order=algorithm==="batch"?train:shuffle(train,rng);
+  if(algorithm==="batch"){
+   const g=gradient(theta,order);
+   theta=theta.map((v,j)=>v-lr*g[j]);
+   steps++;
+  }else{
+   const size=algorithm==="sgd"?1:Math.max(1,Math.min(batchSize,train.length));
+   for(let i=0;i<order.length;i+=size){
+    const batch=order.slice(i,i+size);
+    const g=gradient(theta,batch);
+    theta=theta.map((v,j)=>v-lr*g[j]);
+    steps++;
+   }
+  }
+  history.push({epoch:ep+1,loss:loss(theta,train)});
+  if(!Number.isFinite(history.at(-1).loss)||history.at(-1).loss>1e12)
+   throw new Error("The model diverged. Reduce the learning rate and try again.");
+ }
+ return {theta,history,steps,algorithm};
+}
+function unscaleTheta(theta,d){
+ const coefs=theta.slice(1).map((v,j)=>v*d.ys/d.stds[j]);
+ const intercept=d.ym+d.ys*theta[0]-coefs.reduce((s,c,j)=>s+c*d.means[j],0);
+ return {intercept,coefs};
+}
+function metrics(model,data,d){
+ const obs=data.map(r=>r.y);
+ const pred=data.map(r=>d.ym+d.ys*predict(model.theta,r.x));
+ const errors=obs.map((v,i)=>v-pred[i]);
+ const mse=errors.reduce((s,e)=>s+e*e,0)/errors.length;
+ const mae=errors.reduce((s,e)=>s+Math.abs(e),0)/errors.length;
+ const mean=obs.reduce((s,v)=>s+v,0)/obs.length;
+ const sst=obs.reduce((s,v)=>s+(v-mean)**2,0);
+ const sse=errors.reduce((s,e)=>s+e*e,0);
+ const r2=sst===0?NaN:1-sse/sst;
+ return {rmse:Math.sqrt(mse),mae,r2,obs,pred,errors};
+}
+function runOne(algorithm,dataset){
+ const model=trainModel(dataset,algorithm);
+ const trainMetrics=metrics(model,dataset.train,dataset);
+ const testMetrics=metrics(model,dataset.test,dataset);
+ return {algorithm,model,trainMetrics,testMetrics,coefficients:unscaleTheta(model.theta,dataset)};
+}
+function displayModel(result,dataset){
+ latestResult=result;
+ const m=result.testMetrics,tr=result.trainMetrics;
+ $("kpiN").textContent=dataset.all.length.toLocaleString();
+ $("kpiTest").textContent=dataset.test.length.toLocaleString();
+ $("kpiR2").textContent=fmt(tr.r2,4);
+ $("kpiRMSE").textContent=fmt(m.rmse,3);
+ $("kpiMAE").textContent=fmt(m.mae,3);
+ $("convergenceText").textContent=
+  `${result.algorithm.toUpperCase()} completed ${result.model.steps.toLocaleString()} parameter updates over ${result.model.history.length} epochs.`;
+ $("parameterOutput").innerHTML=
+  `<b>Target:</b> ${escapeHTML(dataset.target)}<br>`+
+  `<b>Intercept:</b> ${fmt(result.coefficients.intercept,5)}<br>`+
+  dataset.fields.map((f,i)=>`<b>${escapeHTML(f)} coefficient:</b> ${fmt(result.coefficients.coefs[i],5)}<br>`).join("")+
+  `<span class="small">Coefficients are expressed in the original variable units.</span>`;
+ const status=m.r2>=.7?"strong in-sample association":m.r2>=.3?"moderate in-sample association":"limited in-sample explanatory power";
+ $("interpretation").innerHTML=
+  `The selected model is <b>${result.algorithm.toUpperCase()}</b>.<br>`+
+  `Training R²: <b>${fmt(tr.r2,4)}</b>.<br>`+
+  `Test RMSE: <b>${fmt(m.rmse,4)}</b>; test MAE: <b>${fmt(m.mae,4)}</b>.<br>`+
+  `The training result indicates ${status}. Evaluate the test metrics before interpreting predictive performance. `+
+  `These are statistical associations, not evidence of causation.`;
+ $("residualText").textContent=
+  `Test residual mean: ${fmt(m.errors.reduce((a,b)=>a+b,0)/Math.max(1,m.errors.length),4)}. `+
+  `Residuals are actual minus predicted values.`;
+ drawCharts(result);
+ const predMap=new Map();
+ dataset.all.forEach(r=>{
+  predMap.set(r.id,dataset.ym+dataset.ys*predict(result.model.theta,[1,...r.xs.map((v,j)=>(v-dataset.means[j])/dataset.stds[j])]));
+ });
+ result.predictionById=predMap;
+ $("mapVariable").innerHTML='<option value="__prediction__">Model predictions</option>'+
+  numericFields.map(f=>`<option value="${escapeHTML(f)}">${escapeHTML(f)}</option>`).join("");
+ $("mapVariable").value="__prediction__";
+ drawMap();
+}
+function chart(id,type,data,options){
+ if(charts[id])charts[id].destroy();
+ charts[id]=new Chart($(id),{type,data,options});
+}
+function drawCharts(result){
+ const history=result.model.history;
+ chart("lossChart","line",{
+  labels:history.map(x=>x.epoch),
+  datasets:[{label:"Training loss (normalised MSE / 2)",data:history.map(x=>x.loss),borderColor:"#1769aa",backgroundColor:"#1769aa22",pointRadius:0,borderWidth:2,tension:.12}]
+ },{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:"Epoch"}},y:{title:{display:true,text:"Loss"}}}});
+ const m=result.testMetrics;
+ chart("scatterChart","scatter",{
+  datasets:[
+   {label:"Test observations",data:m.obs.map((v,i)=>({x:v,y:m.pred[i]})),backgroundColor:"#12a89d99",pointRadius:3},
+   {label:"Perfect prediction",type:"line",data:[{x:Math.min(...m.obs),y:Math.min(...m.obs)},{x:Math.max(...m.obs),y:Math.max(...m.obs)}],borderColor:"#CE1126",borderDash:[6,4],pointRadius:0}
+  ]
+ },{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"bottom"}},scales:{x:{title:{display:true,text:"Actual"}},y:{title:{display:true,text:"Predicted"}}}});
+ chart("residualChart","scatter",{
+  datasets:[{label:"Residuals",data:m.pred.map((v,i)=>({x:v,y:m.errors[i]})),backgroundColor:"#805ad599",pointRadius:3},
+   {label:"Zero residual",type:"line",data:[{x:Math.min(...m.pred),y:0},{x:Math.max(...m.pred),y:0}],borderColor:"#CE1126",borderDash:[5,4],pointRadius:0}]
+ },{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"bottom"}},scales:{x:{title:{display:true,text:"Predicted value"}},y:{title:{display:true,text:"Residual (actual − predicted)"}}}});
+}
+function resetOutputs(){
+ latestResult=null;modelResults=[];
+ ["kpiR2","kpiRMSE","kpiMAE"].forEach(id=>$(id).textContent="—");
+ $("kpiN").textContent="0";$("kpiTest").textContent="0";
+ $("parameterOutput").textContent="Model coefficients will appear here after training.";
+ $("interpretation").textContent="Select census variables and run the model.";
+ $("metricsTable").innerHTML='<tr><td colspan="5">No model results yet.</td></tr>';
+ ["lossChart","scatterChart","residualChart","compareChart"].forEach(id=>{if(charts[id]){charts[id].destroy();delete charts[id]}});
+}
+function updateMetricsTable(results){
+ $("metricsTable").innerHTML=results.map(r=>
+  `<tr><td>${escapeHTML(r.algorithm.toUpperCase())}</td><td>${fmt(r.testMetrics.rmse,4)}</td><td>${fmt(r.testMetrics.mae,4)}</td><td>${fmt(r.testMetrics.r2,4)}</td><td>${r.model.history.length}</td></tr>`
+ ).join("");
+}
+$("runBtn").onclick=()=>{
+ try{
+  if(!filteredRows.length)throw new Error("Load census data first.");
+  const d=prepareDataset();
+  const algo=$("algorithm").value;
+  const result=runOne(algo,d);
+  modelResults=[result];displayModel(result,d);updateMetricsTable(modelResults);
+ }catch(e){alert(e.message)}
+};
+$("compareBtn").onclick=()=>{
+ try{
+  if(!filteredRows.length)throw new Error("Load census data first.");
+  const d=prepareDataset();
+  const algorithms=["batch","sgd","mini"];
+  modelResults=algorithms.map(a=>runOne(a,d));
+  updateMetricsTable(modelResults);
+  const best=[...modelResults].sort((a,b)=>a.testMetrics.rmse-b.testMetrics.rmse)[0];
+  displayModel(best,d);
+  chart("compareChart","bar",{
+   labels:modelResults.map(r=>r.algorithm.toUpperCase()),
+   datasets:[{label:"Test RMSE",data:modelResults.map(r=>r.testMetrics.rmse),backgroundColor:["#12a89d","#e9874b","#6b8fc4"]}]
+  },{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,title:{display:true,text:"RMSE"}}}});
+ }catch(e){alert(e.message)}
+};
+$("resetBtn").onclick=resetOutputs;
+
+function download(filename,text,mime){
+ const blob=new Blob([text],{type:mime});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");a.href=url;a.download=filename;a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function csvCell(v){return '"'+String(v??"").replace(/"/g,'""')+'"'}
+function predictions(){
+ if(!latestResult)throw new Error("Run a model first.");
+ const d=prepareDataset();
+ const result=latestResult;
+ return d.all.map(r=>{
+  const x=[1,...r.xs.map((v,j)=>(v-d.means[j])/d.stds[j])];
+  const pred=d.ym+d.ys*predict(result.model.theta,x);
+  return {id:r.id,actual:r.y,predicted:pred,residual:r.y-pred,properties:r.properties,feature:r.feature};
+ });
+}
+$("exportPred").onclick=()=>{
+ try{
+  const rows=predictions();
+  const headers=["record_id","actual","predicted","residual"];
+  const csv=[headers.join(","),...rows.map(r=>[r.id,r.actual,r.predicted,r.residual].map(csvCell).join(","))].join("\n");
+  download("Gambia_Census_EA_Model_Predictions.csv",csv,"text/csv");
+ }catch(e){alert(e.message)}
+};
+$("exportMetrics").onclick=()=>{
+ if(!modelResults.length){alert("Run or compare models first.");return}
+ const csv=["algorithm,rmse,mae,r2,epochs,updates",
+ ...modelResults.map(r=>[r.algorithm,r.testMetrics.rmse,r.testMetrics.mae,r.testMetrics.r2,r.model.history.length,r.model.steps].join(","))].join("\n");
+ download("Gambia_Census_Optimizer_Metrics.csv",csv,"text/csv");
+};
+$("exportGeo").onclick=()=>{
+ try{
+  if(!latestResult||!geoData){throw new Error("GeoJSON boundaries and a trained model are required.")}
+  const pred=predictions();
+  const byId=new Map(pred.map(r=>[r.id,r]));
+  const features=filteredRows.filter(r=>r.feature).map(r=>{
+   const p=byId.get(r.id);if(!p)return null;
+   return {...r.feature,properties:{...r.properties,model_actual:p.actual,model_predicted:p.predicted,model_residual:p.residual}};
+  }).filter(Boolean);
+  download("Gambia_Census_EA_Model_Results.geojson",JSON.stringify({type:"FeatureCollection",features},null,2),"application/geo+json");
+ }catch(e){alert(e.message)}
+};
+
+$("mapVariable").addEventListener("change",drawMap);
+
+loadRepository();
+</script>
+</body>
+</html>
