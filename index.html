@@ -47,6 +47,7 @@ input,select,button{width:100%;padding:9px;border:1px solid #d6e0eb;
  border-radius:6px;background:white;color:#24364b;font-size:11px}
 button{border:0;background:#123d69;color:white;font-weight:bold;cursor:pointer}
 button:hover{filter:brightness(1.1)}
+button:disabled{opacity:.55;cursor:wait}
 button.green{background:#27814b}
 button.orange{background:#d97732}
 button.secondary{background:#e8f1fa;color:#17466f;border:1px solid #d2e0ee}
@@ -86,10 +87,10 @@ a{color:#1769aa}
  <div class="head">
   <div>
    <h1>SILKYSINGZ GEOAI | GAMBIA FLOOD INTELLIGENCE EXPLORER</h1>
-   <p>Terrain • River Networks • Flood Footprints • Building Exposure • Inundation Screening</p>
+   <p>Administrative EA Navigation • Terrain • River Networks • Flood Screening • Exposure</p>
   </div>
   <div style="display:flex;align-items:center;gap:12px">
-   <div class="status" id="status">Initialising</div>
+   <div class="status" id="status">Loading EA geography…</div>
    <div class="flag"><i></i><i></i><i></i><i></i><i></i></div>
   </div>
  </div>
@@ -97,20 +98,47 @@ a{color:#1769aa}
 
 <main>
 
-<!-- CONTROL PANEL -->
+<!-- CONTROLS -->
 <section class="panel">
  <div class="ph">
   <h2>01 | Flood model controls</h2>
-  <p>Online terrain, OpenStreetMap and flood scenario settings.</p>
+  <p>Administrative selection, online terrain and flood scenario settings.</p>
  </div>
 
  <div class="body">
 
   <div class="section">
+   <h3>Gambia administrative navigation</h3>
+   <div class="note">
+    EA boundaries are loaded directly from the SILKYSINGZ GEOAI GitHub repository.
+    Select an LGA, district and ward to define the study geography.
+   </div>
+
+   <label>Local Government Area (LGA)</label>
+   <select id="lga"><option value="">Loading LGAs…</option></select>
+
+   <label>District</label>
+   <select id="district" disabled><option value="">Select LGA first</option></select>
+
+   <label>Ward</label>
+   <select id="ward" disabled><option value="">Select district first</option></select>
+
+   <label>Enumeration Area (EA)</label>
+   <select id="ea" disabled><option value="">All EAs in selected ward</option></select>
+
+   <div class="btnrow">
+    <button class="green" id="applyAdmin">APPLY SELECTION</button>
+    <button class="secondary" id="resetAdmin">RESET FILTERS</button>
+   </div>
+   <p class="small" id="eaStatus">Waiting for Census_EAs_Geo.json.</p>
+   <p class="small" id="selectedSummary">No administrative selection applied.</p>
+  </div>
+
+  <div class="section">
    <h3>Terrain elevation data</h3>
    <div class="note">
     Source: AWS Terrain Tiles – Terrarium elevation encoding.
-    Elevation is decoded directly from RGB image pixels.
+    RGB pixels are decoded into approximate elevation values in metres.
    </div>
 
    <label>Terrain zoom level</label>
@@ -129,14 +157,13 @@ a{color:#1769aa}
     <option value="16">16 – quickest</option>
    </select>
 
-   <label>Study radius (km)</label>
+   <label>Study radius (km) – used when no EA geography is selected</label>
    <input id="radius" type="number" value="3" min="0.5" max="15" step="0.5">
 
    <div class="btnrow">
     <button class="green" id="loadTerrain">LOAD TERRAIN</button>
     <button class="secondary" id="clearTerrain">CLEAR TERRAIN</button>
    </div>
-
    <div class="progress"><span id="progressBar"></span></div>
    <p class="small" id="demStatus">Terrain tiles not sampled.</p>
    <p class="small" id="tileStatus">Waiting for terrain request.</p>
@@ -194,8 +221,8 @@ a{color:#1769aa}
   <div class="section">
    <h3>Arrival-time comparison</h3>
    <div class="warn">
-    This terrain screening does not simulate flood arrival time.
-    Enter times from an independent hydraulic model and documented observations.
+    Terrain screening does not simulate flood arrival time. Enter times from an
+    independent hydraulic model and documented observations.
    </div>
    <label>Observed arrival</label>
    <input type="datetime-local" id="observedTime">
@@ -214,25 +241,26 @@ a{color:#1769aa}
   <div class="section">
    <h3>Data source references</h3>
    <p class="small">
+    <a href="https://github.com/silkysingz94-oss/GAMBIA-GEO-SPATIAL-INTELLIGENCE-EXPLORER" target="_blank">Gambia EA GeoJSON repository</a><br>
     <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank">AWS Terrain Tiles</a><br>
     <a href="https://www.openstreetmap.org/" target="_blank">OpenStreetMap</a><br>
-    <a href="https://www.flod-africa.org/" target="_blank">FLOD-Africa</a><br>
-    <a href="https://www.worldbank.org/en/country/gambia" target="_blank">World Bank – Gambia</a>
+    <a href="https://www.flod-africa.org/" target="_blank">FLOD-Africa</a>
    </p>
   </div>
  </div>
 </section>
 
-<!-- MAP PANEL -->
+<!-- MAP -->
 <section class="panel map-panel">
  <div class="ph">
   <h2>02 | Flood and exposure map</h2>
-  <p>Terrain samples, waterways, buildings and screening output.</p>
+  <p>Selected EA geography, terrain samples, waterways, buildings and screening output.</p>
  </div>
  <div class="mapwrap">
   <div id="map"></div>
   <div class="maplegend">
    <b>Map legend</b><br>
+   <span class="swatch" style="background:#CE1126"></span>Selected EA geography<br>
    <span class="swatch" style="background:#e33b35"></span>Below water threshold<br>
    <span class="swatch" style="background:#f2a33a"></span>Uncertainty band<br>
    <span class="swatch" style="background:#1769aa"></span>Waterways<br>
@@ -245,7 +273,7 @@ a{color:#1769aa}
  </div>
 </section>
 
-<!-- ANALYTICS PANEL -->
+<!-- ANALYTICS -->
 <section class="panel">
  <div class="ph">
   <h2>03 | Flood analytics and diagnostics</h2>
@@ -293,19 +321,17 @@ a{color:#1769aa}
 
   <div class="section">
    <h3>Scientific interpretation</h3>
-   <div class="warn" id="interpretation">
-    Terrain screening has not yet been performed.
-   </div>
+   <div class="warn" id="interpretation">Terrain screening has not yet been performed.</div>
   </div>
 
   <div class="section">
    <h3>Model limitations</h3>
    <p class="small">
     This is a terrain-threshold screening method, not a 2D hydraulic model.
-    It does not solve shallow-water equations, calculate discharge, route
-    flow through river channels, estimate water velocity, or simulate
-    flood arrival time. The global elevation source is not guaranteed to
-    represent bare-earth terrain. Vertical datum compatibility must be checked.
+    It does not solve shallow-water equations, calculate discharge, route flow
+    through river channels, estimate water velocity, or simulate flood arrival
+    time. Global elevation data is not guaranteed to represent bare-earth
+    terrain. Vertical datum compatibility must be checked.
    </p>
   </div>
  </div>
@@ -315,63 +341,55 @@ a{color:#1769aa}
 
 <footer>
  <strong>Produced by Ansu Singhateh</strong> |
- GIS Analyst | GIS-Cartography Unit | Gambia Bureau of Statistics |
- SILKYSINGZ • Research and educational use
+ GIS Analyst | GIS / Cartography Unit | Gambia Bureau of Statistics |
+ SILKYSINGZ GEOAI • Research and educational use
 </footer>
 
 <script>
 "use strict";
 
-/* =========================================================
- 1. GLOBAL STATE
-========================================================= */
-
 const $=id=>document.getElementById(id);
 
+const EA_URLS=[
+ "https://raw.githubusercontent.com/silkysingz94-oss/GAMBIA-GEO-SPATIAL-INTELLIGENCE-EXPLORER/main/Census_EAs_Geo.json",
+ "https://cdn.jsdelivr.net/gh/silkysingz94-oss/GAMBIA-GEO-SPATIAL-INTELLIGENCE-EXPLORER@main/Census_EAs_Geo.json"
+];
+
 let centre={lat:13.4549,lon:-16.5790};
-let terrainSamples=[];
-let floodCells=[];
-let buildings=[];
-let roads=[];
-let waterways=[];
-let observedGeoJSON=null;
-let osmData=null;
-
-let buildingLayer=null;
-let roadLayer=null;
-let waterLayer=null;
-let floodLayer=null;
-let observedLayer=null;
-let terrainLayer=null;
-
+let terrainSamples=[],floodCells=[];
+let buildings=[],roads=[],waterways=[];
+let observedGeoJSON=null,osmData=null;
+let eaGeoJSON=null,filteredEAs=null;
+let adminLayer=null,terrainLayer=null,floodLayer=null;
+let buildingLayer=null,roadLayer=null,waterLayer=null,observedLayer=null;
 let charts={};
+const tileCache=new Map();
 
-const TERRARIUM_URL=
- "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/";
-
+const TERRARIUM_URL="https://s3.amazonaws.com/elevation-tiles-prod/terrarium/";
 const OVERPASS_ENDPOINTS=[
  "https://overpass-api.de/api/interpreter",
  "https://overpass.kumi.systems/api/interpreter"
 ];
 
-const tileCache=new Map();
-
 function setStatus(s){$("status").textContent=s}
 function fmt(v,d=2){
- return Number.isFinite(v)?
-  Number(v).toLocaleString(undefined,{maximumFractionDigits:d}):"—";
+ return Number.isFinite(v)?Number(v).toLocaleString(undefined,{maximumFractionDigits:d}):"—";
 }
-function mean(a){
- return a.length?a.reduce((s,v)=>s+v,0)/a.length:NaN;
+function norm(v){return String(v??"").trim().toLowerCase()}
+function mean(a){return a.length?a.reduce((s,v)=>s+v,0)/a.length:NaN}
+function uniqueSorted(a){
+ return [...new Set(a.filter(v=>v!==null&&v!==undefined&&String(v).trim()!=="").map(String))]
+ .sort((x,y)=>x.localeCompare(y,undefined,{numeric:true}));
+}
+function escapeHTML(s){
+ return String(s).replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
 }
 
-/* =========================================================
- 2. LEAFLET MAP
-========================================================= */
+/* MAP */
 
-const map=L.map("map",{preferCanvas:true}).setView(
- [centre.lat,centre.lon],13
-);
+const map=L.map("map",{preferCanvas:true}).setView([centre.lat,centre.lon],13);
 
 const base={
  osm:L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
@@ -381,45 +399,236 @@ const base={
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
   {maxZoom:19,attribution:"Esri"}
  ),
- topo:L.tileLayer(
-  "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
-  {maxZoom:17,attribution:"© OpenTopoMap"}
- ),
- hot:L.tileLayer(
-  "https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png",
-  {maxZoom:19,attribution:"© OpenStreetMap"}
- )
+ topo:L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",{
+  maxZoom:17,attribution:"© OpenTopoMap"
+ }),
+ hot:L.tileLayer("https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png",{
+  maxZoom:19,attribution:"© OpenStreetMap"
+ })
 };
-
 base.osm.addTo(map);
-
 L.control.layers({
  "OpenStreetMap":base.osm,
  "Satellite":base.satellite,
  "Topographic":base.topo,
  "Humanitarian":base.hot
- }).addTo(map);
+}).addTo(map);
 
 map.on("click",e=>{
  centre={lat:e.latlng.lat,lon:e.latlng.lng};
- $("mapInfo").textContent=
-  "Study centre: "+centre.lat.toFixed(5)+", "+centre.lon.toFixed(5);
+ $("mapInfo").textContent="Study centre: "+centre.lat.toFixed(5)+", "+centre.lon.toFixed(5);
 });
 
-/* =========================================================
- 3. STUDY BOUNDS
-========================================================= */
+/* ADMINISTRATIVE GEOJSON */
+
+function getProperty(feature,aliases){
+ const p=feature.properties||{};
+ const keys=Object.keys(p);
+ for(const alias of aliases){
+  const found=keys.find(k=>norm(k)===norm(alias));
+  if(found!==undefined&&p[found]!==null&&String(p[found]).trim()!=="")return p[found];
+ }
+ return "";
+}
+
+function lgaOf(f){
+ return getProperty(f,["lganame","lga","lga_name","region","regionname","region_name"]);
+}
+function districtOf(f){
+ return getProperty(f,["distname","district","district_name","districtname"]);
+}
+function wardOf(f){
+ return getProperty(f,["wardname","ward","ward_name"]);
+}
+function eaOf(f){
+ return getProperty(f,["eaname","ea_code","ea_code_","ea","ea_no","ea_number","EA_code","enumeration_area"]);
+}
+
+async function loadEAGeography(){
+ $("eaStatus").textContent="Downloading Census_EAs_Geo.json…";
+ setStatus("Loading EA geography…");
+ let lastError;
+
+ for(const url of EA_URLS){
+  try{
+   const response=await fetch(url,{cache:"no-store"});
+   if(!response.ok)throw new Error("HTTP "+response.status);
+   const data=await response.json();
+
+   if(data.type!=="FeatureCollection"||!Array.isArray(data.features)){
+    throw new Error("The file is not a valid GeoJSON FeatureCollection.");
+   }
+
+   eaGeoJSON=data;
+   initialiseAdminSelectors();
+
+   $("eaStatus").textContent=
+    "Loaded "+data.features.length.toLocaleString()+" EA features from GitHub.";
+   setStatus("EA geography loaded");
+   return;
+  }catch(e){lastError=e}
+ }
+
+ $("eaStatus").textContent="EA loading failed: "+(lastError?.message||"Unknown error");
+ setStatus("EA data unavailable");
+}
+
+function setOptions(select,values,placeholder){
+ select.innerHTML="";
+ const first=document.createElement("option");
+ first.value="";
+ first.textContent=placeholder;
+ select.appendChild(first);
+ values.forEach(v=>{
+  const o=document.createElement("option");
+  o.value=v;o.textContent=v;select.appendChild(o);
+ });
+}
+
+function initialiseAdminSelectors(){
+ const lgas=uniqueSorted(eaGeoJSON.features.map(lgaOf));
+ setOptions($("lga"),lgas,"All LGAs");
+ setOptions($("district"),[],"All districts");
+ setOptions($("ward"),[],"All wards");
+ setOptions($("ea"),[],"All EAs");
+ $("district").disabled=true;
+ $("ward").disabled=true;
+ $("ea").disabled=true;
+ $("eaStatus").textContent=
+  eaGeoJSON.features.length.toLocaleString()+" EA features available. "+lgas.length+" distinct LGA values detected.";
+}
+
+$("lga").addEventListener("change",()=>{
+ const lga=$("lga").value;
+ const rows=eaGeoJSON.features.filter(f=>!lga||norm(lgaOf(f))===norm(lga));
+ setOptions($("district"),uniqueSorted(rows.map(districtOf)),"All districts");
+ setOptions($("ward"),[],"All wards");
+ setOptions($("ea"),[],"All EAs");
+ $("district").disabled=!lga;
+ $("ward").disabled=true;
+ $("ea").disabled=true;
+});
+
+$("district").addEventListener("change",()=>{
+ const lga=$("lga").value,district=$("district").value;
+ const rows=eaGeoJSON.features.filter(f=>
+  (!lga||norm(lgaOf(f))===norm(lga))&&
+  (!district||norm(districtOf(f))===norm(district))
+ );
+ setOptions($("ward"),uniqueSorted(rows.map(wardOf)),"All wards");
+ setOptions($("ea"),[],"All EAs");
+ $("ward").disabled=!district;
+ $("ea").disabled=true;
+});
+
+$("ward").addEventListener("change",()=>{
+ const lga=$("lga").value,district=$("district").value,ward=$("ward").value;
+ const rows=eaGeoJSON.features.filter(f=>
+  (!lga||norm(lgaOf(f))===norm(lga))&&
+  (!district||norm(districtOf(f))===norm(district))&&
+  (!ward||norm(wardOf(f))===norm(ward))
+ );
+ const eaValues=rows.map(eaOf).filter(v=>String(v).trim()!=="");
+ setOptions($("ea"),uniqueSorted(eaValues),"All EAs in selected ward");
+ $("ea").disabled=!ward||!eaValues.length;
+});
+
+function selectedFeatures(){
+ if(!eaGeoJSON)return [];
+ const lga=$("lga").value;
+ const district=$("district").value;
+ const ward=$("ward").value;
+ const ea=$("ea").value;
+
+ return eaGeoJSON.features.filter(f=>
+  (!lga||norm(lgaOf(f))===norm(lga))&&
+  (!district||norm(districtOf(f))===norm(district))&&
+  (!ward||norm(wardOf(f))===norm(ward))&&
+  (!ea||norm(eaOf(f))===norm(ea))
+ );
+}
+
+function clearAdminLayer(){
+ if(adminLayer){map.removeLayer(adminLayer);adminLayer=null}
+}
+
+function applyAdminSelection(){
+ if(!eaGeoJSON){
+  alert("EA geography has not loaded yet.");return;
+ }
+ const features=selectedFeatures();
+ if(!features.length){
+  alert("No EA features match the selected administrative filters.");return;
+ }
+
+ filteredEAs={type:"FeatureCollection",features};
+ clearAdminLayer();
+
+ adminLayer=L.geoJSON(filteredEAs,{
+  style:()=>({
+   color:"#CE1126",weight:1.2,fillColor:"#e94b50",
+   fillOpacity:.12
+  }),
+  onEachFeature:(f,l)=>{
+   l.bindPopup(
+    "<b>LGA:</b> "+escapeHTML(lgaOf(f))+"<br>"+
+    "<b>District:</b> "+escapeHTML(districtOf(f))+"<br>"+
+    "<b>Ward:</b> "+escapeHTML(wardOf(f))+"<br>"+
+    "<b>EA:</b> "+escapeHTML(eaOf(f))
+   );
+  }
+ }).addTo(map);
+
+ const bounds=adminLayer.getBounds();
+ if(bounds.isValid()){
+  map.fitBounds(bounds,{padding:[20,20],maxZoom:15});
+  centre={lat:bounds.getCenter().lat,lon:bounds.getCenter().lng};
+ }
+
+ const summary=[
+  $("lga").value||"All LGAs",
+  $("district").value||"All districts",
+  $("ward").value||"All wards",
+  $("ea").value||"All EAs"
+ ].join(" | ");
+
+ $("selectedSummary").textContent=
+  summary+" — "+features.length.toLocaleString()+" EA feature(s).";
+ $("mapInfo").textContent="Selected geography: "+summary;
+ $("eaStatus").textContent=features.length.toLocaleString()+" EA features selected and mapped.";
+ setStatus("Administrative selection applied");
+}
+
+$("applyAdmin").onclick=applyAdminSelection;
+
+$("resetAdmin").onclick=()=>{
+ if(!eaGeoJSON)return;
+ $("lga").value="";
+ setOptions($("district"),[],"All districts");
+ setOptions($("ward"),[],"All wards");
+ setOptions($("ea"),[],"All EAs");
+ $("district").disabled=true;
+ $("ward").disabled=true;
+ $("ea").disabled=true;
+ filteredEAs=null;
+ clearAdminLayer();
+ $("selectedSummary").textContent="No administrative selection applied.";
+ $("eaStatus").textContent="Administrative filters reset.";
+ map.setView([13.4549,-16.5790],13);
+ centre={lat:13.4549,lon:-16.5790};
+};
 
 function getBounds(){
+ if(filteredEAs&&filteredEAs.features.length){
+  const b=turf.bbox(filteredEAs);
+  return {west:b[0],south:b[1],east:b[2],north:b[3]};
+ }
  const radius=Math.max(.5,Math.min(15,Number($("radius").value)||3));
  const dy=radius/111.32;
  const dx=radius/(111.32*Math.cos(centre.lat*Math.PI/180));
-
  return {
-  south:centre.lat-dy,
-  north:centre.lat+dy,
-  west:centre.lon-dx,
-  east:centre.lon+dx
+  south:centre.lat-dy,north:centre.lat+dy,
+  west:centre.lon-dx,east:centre.lon+dx
  };
 }
 
@@ -427,38 +636,19 @@ function goLocation(){
  const p=$("location").value.split(",").map(Number);
  centre={lat:p[0],lon:p[1]};
  map.setView([centre.lat,centre.lon],14);
- $("mapInfo").textContent="Study area updated.";
+ $("mapInfo").textContent="Study area updated. Apply an administrative selection to use EA boundaries.";
 }
 $("goLocation").onclick=goLocation;
 
-/* =========================================================
- 4. CORRECT TERRARIUM TILE COORDINATES
-
- Tile index:
-   x = floor((lon + 180) / 360 * 2^z)
-
- Pixel coordinate:
-   globalX = tileX * 256 + pixelX
-   globalY = tileY * 256 + pixelY
-
- Geographic coordinate:
-   lon = globalX / (256 * 2^z) * 360 - 180
-   lat = atan(sinh(pi * (1 - 2 * globalY/(256*2^z))))
-
- Previous version omitted the 256 multiplier.
-========================================================= */
+/* TERRARIUM TILE ENGINE */
 
 function lonToTileX(lon,z){
  return Math.floor((lon+180)/360*Math.pow(2,z));
 }
-
 function latToTileY(lat,z){
  const rad=lat*Math.PI/180;
- return Math.floor(
-  (1-Math.asinh(Math.tan(rad))/Math.PI)/2*Math.pow(2,z)
- );
+ return Math.floor((1-Math.asinh(Math.tan(rad))/Math.PI)/2*Math.pow(2,z));
 }
-
 function globalPixelToLatLon(globalX,globalY,z){
  const worldPixels=256*Math.pow(2,z);
  const lon=globalX/worldPixels*360-180;
@@ -466,251 +656,123 @@ function globalPixelToLatLon(globalX,globalY,z){
  const lat=Math.atan(Math.sinh(n))*180/Math.PI;
  return {lat,lon};
 }
-
 function terrariumElevation(r,g,b){
  return (r*256+g+b/256)-32768;
 }
-
-function tileURL(z,x,y){
- return TERRARIUM_URL+z+"/"+x+"/"+y+".png";
-}
-
-/* =========================================================
- 5. DOWNLOAD TILE WITH CORS AND CACHE
-
- Fetch is used rather than drawing an unverified remote image.
- If the server does not allow CORS, the error is shown.
-========================================================= */
+function tileURL(z,x,y){return TERRARIUM_URL+z+"/"+x+"/"+y+".png"}
 
 async function getTerrainTile(z,x,y){
  const key=z+"/"+x+"/"+y;
-
  if(tileCache.has(key))return tileCache.get(key);
 
- const url=tileURL(z,x,y);
-
  const promise=(async()=>{
-  const response=await fetch(url,{mode:"cors",cache:"force-cache"});
-
-  if(!response.ok){
-   throw new Error(
-    "Tile HTTP "+response.status+" at "+key
-   );
-  }
-
+  const response=await fetch(tileURL(z,x,y),{mode:"cors",cache:"force-cache"});
+  if(!response.ok)throw new Error("Tile HTTP "+response.status+" at "+key);
   const blob=await response.blob();
-
-  if(!blob.size){
-   throw new Error("Empty elevation tile: "+key);
-  }
+  if(!blob.size)throw new Error("Empty elevation tile: "+key);
 
   const bitmap=await createImageBitmap(blob);
-
   const canvas=document.createElement("canvas");
-  canvas.width=256;
-  canvas.height=256;
-
+  canvas.width=256;canvas.height=256;
   const ctx=canvas.getContext("2d",{willReadFrequently:true});
   ctx.drawImage(bitmap,0,0,256,256);
-
   bitmap.close();
-
-  const pixels=ctx.getImageData(0,0,256,256).data;
-
-  return pixels;
+  return ctx.getImageData(0,0,256,256).data;
  })();
 
  tileCache.set(key,promise);
-
- try{
-  return await promise;
- }catch(e){
-  tileCache.delete(key);
-  throw e;
- }
+ try{return await promise}
+ catch(e){tileCache.delete(key);throw e}
 }
 
-/* =========================================================
- 6. TERRAIN SAMPLING ENGINE
-========================================================= */
-
 async function sampleTerrain(){
-
  const button=$("loadTerrain");
- button.disabled=true;
- button.textContent="SAMPLING…";
-
- terrainSamples=[];
- floodCells=[];
-
+ button.disabled=true;button.textContent="SAMPLING…";
+ terrainSamples=[];floodCells=[];
  $("progressBar").style.width="0%";
  $("demStatus").textContent="Preparing terrain request…";
  $("tileStatus").textContent="Calculating tile coverage…";
-
  setStatus("Terrain sampling started");
 
  try{
-
   const z=Number($("zoom").value);
   const step=Number($("sampleStep").value);
   const b=getBounds();
 
-  const x1=lonToTileX(b.west,z);
-  const x2=lonToTileX(b.east,z);
-  const y1=latToTileY(b.north,z);
-  const y2=latToTileY(b.south,z);
+  if(b.north-b.south<=0||b.east-b.west<=0)throw new Error("Invalid study bounds.");
 
+  const x1=lonToTileX(b.west,z),x2=lonToTileX(b.east,z);
+  const y1=latToTileY(b.north,z),y2=latToTileY(b.south,z);
   const tiles=[];
 
   for(let x=x1;x<=x2;x++){
-   for(let y=y1;y<=y2;y++){
-    tiles.push({x,y});
-   }
+   for(let y=y1;y<=y2;y++)tiles.push({x,y});
   }
 
-  if(!tiles.length){
-   throw new Error("No terrain tiles intersect the study extent.");
-  }
-
+  if(!tiles.length)throw new Error("No terrain tiles intersect the study extent.");
   if(tiles.length>30){
-   throw new Error(
-    "Too many terrain tiles ("+tiles.length+"). Reduce the study radius or zoom level."
-   );
+   throw new Error("This selected geography requires "+tiles.length+
+    " tiles. Select a smaller ward or EA, reduce the radius, or use zoom 11.");
   }
 
-  $("tileStatus").textContent=
-   tiles.length+" tile(s) required at zoom "+z+".";
-
+  $("tileStatus").textContent=tiles.length+" terrain tile(s) required at zoom "+z+".";
   const allSamples=[];
   let completed=0;
 
   for(const tile of tiles){
-
-   $("tileStatus").textContent=
-    "Downloading tile "+(completed+1)+" of "+tiles.length+
+   $("tileStatus").textContent="Downloading tile "+(completed+1)+" of "+tiles.length+
     " | "+tile.x+"/"+tile.y;
 
    const pixels=await getTerrainTile(z,tile.x,tile.y);
 
    for(let py=0;py<256;py+=step){
     for(let px=0;px<256;px+=step){
-
-     // IMPORTANT: global pixel coordinates
      const globalX=tile.x*256+px;
      const globalY=tile.y*256+py;
-
      const ll=globalPixelToLatLon(globalX,globalY,z);
 
-     if(
-      ll.lat<b.south||ll.lat>b.north||
-      ll.lon<b.west||ll.lon>b.east
-     )continue;
+     if(ll.lat<b.south||ll.lat>b.north||ll.lon<b.west||ll.lon>b.east)continue;
 
      const idx=(py*256+px)*4;
-
-     const r=pixels[idx];
-     const g=pixels[idx+1];
-     const blue=pixels[idx+2];
      const alpha=pixels[idx+3];
-
      if(alpha===0)continue;
 
-     const elevation=terrariumElevation(r,g,blue);
+     const elevation=terrariumElevation(pixels[idx],pixels[idx+1],pixels[idx+2]);
 
-     if(
-      Number.isFinite(elevation)&&
-      elevation>-500&&elevation<9000
-     ){
-      allSamples.push({
-       lat:ll.lat,
-       lon:ll.lon,
-       elevation:elevation
-      });
+     if(Number.isFinite(elevation)&&elevation>-500&&elevation<9000){
+      allSamples.push({lat:ll.lat,lon:ll.lon,elevation});
      }
     }
    }
 
    completed++;
-
-   $("progressBar").style.width=
-    (completed/tiles.length*100).toFixed(1)+"%";
+   $("progressBar").style.width=(completed/tiles.length*100).toFixed(1)+"%";
   }
 
-  if(!allSamples.length){
-   throw new Error(
-    "Tiles downloaded but no valid samples were extracted. Check tile coverage and browser console."
-   );
-  }
+  if(!allSamples.length)throw new Error("No valid elevation samples were extracted.");
 
   terrainSamples=allSamples;
-
-  $("demStatus").textContent=
-   "SUCCESS: "+terrainSamples.length.toLocaleString()+
-   " valid elevation samples retrieved.";
-
-  $("tileStatus").textContent=
-   tiles.length+" tile(s) downloaded and decoded successfully.";
-
+  $("demStatus").textContent="SUCCESS: "+terrainSamples.length.toLocaleString()+" valid elevation samples retrieved.";
+  $("tileStatus").textContent=tiles.length+" tile(s) downloaded and decoded.";
   $("kCells").textContent=terrainSamples.length.toLocaleString();
 
   renderElevationChart();
   renderSensitivityChart();
   renderTerrainPoints();
-
-  $("modelStatus").textContent=
-   "Terrain ready. You can now run the flood screening.";
-
+  $("modelStatus").textContent="Terrain ready. Run flood screening.";
   setStatus("Terrain successfully sampled");
 
  }catch(error){
-
-  console.error("Terrain sampling error:",error);
-
+  console.error(error);
   $("demStatus").textContent="ERROR: "+error.message;
-  $("tileStatus").textContent=
-   "Check your internet connection, CORS access and browser console.";
-
+  $("tileStatus").textContent="Check network access, CORS and study extent.";
   setStatus("Terrain sampling failed");
-
-  alert(
-   "Terrain sampling failed.\n\n"+
-   error.message+
-   "\n\nTry reducing the radius, changing zoom to 11, "+
-   "or opening the HTML file through a local web server."
-  );
-
+  alert("Terrain sampling failed.\n\n"+error.message);
  }finally{
-  button.disabled=false;
-  button.textContent="LOAD TERRAIN";
+  button.disabled=false;button.textContent="LOAD TERRAIN";
  }
 }
-
 $("loadTerrain").onclick=sampleTerrain;
-
-/* =========================================================
- 7. DISPLAY TERRAIN SAMPLE POINTS
-========================================================= */
-
-function renderTerrainPoints(){
-
- if(terrainLayer)map.removeLayer(terrainLayer);
-
- const group=L.layerGroup();
-
- const sample=terrainSamples.filter((s,i)=>i%3===0);
-
- sample.forEach(s=>{
-  L.circleMarker([s.lat,s.lon],{
-   radius:2,
-   stroke:false,
-   fillColor:elevationColour(s.elevation),
-   fillOpacity:.8,
-   interactive:false
-  }).addTo(group);
- });
-
- terrainLayer=group.addTo(map);
-}
 
 function elevationColour(e){
  if(e<1)return "#2166ac";
@@ -719,33 +781,33 @@ function elevationColour(e){
  if(e<20)return "#d7191c";
  return "#542788";
 }
+function renderTerrainPoints(){
+ if(terrainLayer)map.removeLayer(terrainLayer);
+ const group=L.layerGroup();
+ terrainSamples.filter((s,i)=>i%3===0).forEach(s=>{
+  L.circleMarker([s.lat,s.lon],{
+   radius:2,stroke:false,fillColor:elevationColour(s.elevation),
+   fillOpacity:.8,interactive:false
+  }).addTo(group);
+ });
+ terrainLayer=group.addTo(map);
+}
 
 $("clearTerrain").onclick=()=>{
- terrainSamples=[];
- floodCells=[];
-
+ terrainSamples=[];floodCells=[];
  if(terrainLayer)map.removeLayer(terrainLayer);
  if(floodLayer)map.removeLayer(floodLayer);
-
  $("demStatus").textContent="Terrain samples cleared.";
  $("tileStatus").textContent="Ready for another terrain request.";
  $("progressBar").style.width="0%";
-
- $("kCells").textContent="—";
- $("kFlood").textContent="—";
- $("kUncertain").textContent="—";
- $("kModelArea").textContent="—";
-
+ ["kCells","kFlood","kUncertain","kModelArea"].forEach(id=>$(id).textContent="—");
  setStatus("Terrain cleared");
 };
 
-/* =========================================================
- 8. OPENSTREETMAP OVERPASS
-========================================================= */
+/* OPENSTREETMAP */
 
 async function queryOverpass(query){
  let lastError;
-
  for(const endpoint of OVERPASS_ENDPOINTS){
   try{
    const response=await fetch(endpoint,{
@@ -753,123 +815,81 @@ async function queryOverpass(query){
     headers:{"Content-Type":"application/x-www-form-urlencoded"},
     body:"data="+encodeURIComponent(query)
    });
-
-   if(!response.ok){
-    throw new Error("Overpass HTTP "+response.status);
-   }
-
+   if(!response.ok)throw new Error("Overpass HTTP "+response.status);
    return await response.json();
-
-  }catch(e){
-   lastError=e;
-  }
+  }catch(e){lastError=e}
  }
-
  throw lastError||new Error("Overpass unavailable");
 }
 
 function osmToFeatures(data){
  const nodes=new Map();
-
- data.elements.filter(e=>e.type==="node").forEach(n=>{
-  nodes.set(n.id,[n.lon,n.lat]);
- });
-
+ data.elements.filter(e=>e.type==="node").forEach(n=>nodes.set(n.id,[n.lon,n.lat]));
  const features=[];
 
  data.elements.filter(e=>e.type==="way").forEach(w=>{
   const coords=(w.nodes||[]).map(id=>nodes.get(id)).filter(Boolean);
-
   if(coords.length<2)return;
-
-  const closed=
-   coords.length>=4&&
-   coords[0][0]===coords.at(-1)[0]&&
-   coords[0][1]===coords.at(-1)[1];
+  const closed=coords.length>=4&&
+   coords[0][0]===coords.at(-1)[0]&&coords[0][1]===coords.at(-1)[1];
 
   if(w.tags?.building&&closed){
    features.push({
-    type:"Feature",
-    properties:{...w.tags,osm_id:w.id},
+    type:"Feature",properties:{...w.tags,osm_id:w.id},
     geometry:{type:"Polygon",coordinates:[coords]}
    });
   }else{
    features.push({
-    type:"Feature",
-    properties:{...w.tags,osm_id:w.id},
+    type:"Feature",properties:{...w.tags,osm_id:w.id},
     geometry:{type:"LineString",coordinates:coords}
    });
   }
  });
-
  return features;
 }
 
 async function loadOSM(){
-
  setStatus("Retrieving OSM features…");
  $("osmStatus").textContent="Requesting OpenStreetMap data…";
-
  try{
-
   const b=getBounds();
-  const bbox=
-   `${b.south},${b.west},${b.north},${b.east}`;
-
+  const bbox=`${b.south},${b.west},${b.north},${b.east}`;
   const query=`
-  [out:json][timeout:90];
-  (
-   way["building"](${bbox});
-   way["highway"](${bbox});
-   way["waterway"](${bbox});
-  );
-  (._;>;);
-  out body;
+   [out:json][timeout:90];
+   (
+    way["building"](${bbox});
+    way["highway"](${bbox});
+    way["waterway"](${bbox});
+   );
+   (._;>;);
+   out body;
   `;
-
   osmData=await queryOverpass(query);
-
   const features=osmToFeatures(osmData);
 
   buildings=features.filter(f=>f.properties.building);
   roads=features.filter(f=>f.properties.highway);
   waterways=features.filter(f=>f.properties.waterway);
 
-  [buildingLayer,roadLayer,waterLayer].forEach(l=>{
-   if(l)map.removeLayer(l);
-  });
+  [buildingLayer,roadLayer,waterLayer].forEach(l=>{if(l)map.removeLayer(l)});
 
-  buildingLayer=L.geoJSON({
-   type:"FeatureCollection",features:buildings
-  },{
-   style:{
-    color:"#8a4d28",weight:.7,
-    fillColor:"#b97949",fillOpacity:.65
-   }
+  buildingLayer=L.geoJSON({type:"FeatureCollection",features:buildings},{
+   style:{color:"#8a4d28",weight:.7,fillColor:"#b97949",fillOpacity:.65}
   }).addTo(map);
 
-  roadLayer=L.geoJSON({
-   type:"FeatureCollection",features:roads
-  },{
+  roadLayer=L.geoJSON({type:"FeatureCollection",features:roads},{
    style:{color:"#e8a03a",weight:1}
   }).addTo(map);
 
-  waterLayer=L.geoJSON({
-   type:"FeatureCollection",features:waterways
-  },{
+  waterLayer=L.geoJSON({type:"FeatureCollection",features:waterways},{
    style:{color:"#1769aa",weight:2}
   }).addTo(map);
 
   $("kBuildings").textContent=buildings.length.toLocaleString();
   $("kRoads").textContent=roads.length.toLocaleString();
-
-  $("osmStatus").textContent=
-   buildings.length+" buildings; "+
-   roads.length+" roads; "+
-   waterways.length+" waterways retrieved.";
-
+  $("osmStatus").textContent=buildings.length+" buildings; "+roads.length+
+   " roads; "+waterways.length+" waterways retrieved.";
   renderBuildingChart();
-
   setStatus("OSM features loaded");
 
  }catch(e){
@@ -879,13 +899,10 @@ async function loadOSM(){
   alert("OpenStreetMap request failed: "+e.message);
  }
 }
-
 $("loadOSM").onclick=loadOSM;
 
 $("clearOSM").onclick=()=>{
- [buildingLayer,roadLayer,waterLayer].forEach(l=>{
-  if(l)map.removeLayer(l);
- });
+ [buildingLayer,roadLayer,waterLayer].forEach(l=>{if(l)map.removeLayer(l)});
  buildings=[];roads=[];waterways=[];
  $("kBuildings").textContent="—";
  $("kRoads").textContent="—";
@@ -894,25 +911,20 @@ $("clearOSM").onclick=()=>{
  renderBuildingChart();
 };
 
-/* =========================================================
- 9. FLOOD THRESHOLD SCREENING
-========================================================= */
+/* FLOOD SCREENING */
 
 function getThreshold(){
  const base=Number($("waterLevel").value)||0;
  const uncertainty=Math.max(0,Number($("uncertainty").value)||0);
  const scenario=$("scenario").value;
-
  if(scenario==="low")return base-uncertainty;
  if(scenario==="high")return base+uncertainty;
  return base;
 }
 
 function runModel(){
-
  if(!terrainSamples.length){
-  alert("Load terrain data before running the flood screening.");
-  return;
+  alert("Load terrain data before running the flood screening.");return;
  }
 
  const threshold=getThreshold();
@@ -920,48 +932,33 @@ function runModel(){
 
  floodCells=terrainSamples.map(s=>{
   const depth=threshold-s.elevation;
-
-  return {
-   ...s,
-   depth,
-   flooded:depth>0,
-   uncertain:Math.abs(s.elevation-threshold)<=uncertainty
-  };
+  return {...s,depth,flooded:depth>0,uncertain:Math.abs(s.elevation-threshold)<=uncertainty};
  });
 
  const flooded=floodCells.filter(s=>s.flooded);
  const uncertain=floodCells.filter(s=>s.uncertain);
 
  if(floodLayer)map.removeLayer(floodLayer);
-
  const group=L.layerGroup();
 
- const cellSize=Number($("zoom").value);
- const r=cellSize>=14?.00012:
-  cellSize>=13?.00022:
-  cellSize>=12?.00045:.0008;
+ const z=Number($("zoom").value);
+ const step=Number($("sampleStep").value);
+ const pixelMetres=40075016.686*Math.cos(centre.lat*Math.PI/180)/
+  (256*Math.pow(2,z))*step;
+ const dLon=pixelMetres/(111320*Math.cos(centre.lat*Math.PI/180))/2;
+ const dLat=pixelMetres/111320/2;
 
  flooded.forEach(s=>{
-  L.rectangle([
-   [s.lat-r,s.lon-r],
-   [s.lat+r,s.lon+r]
-  ],{
-   color:"#d73027",
-   weight:.2,
-   fillColor:"#e33b35",
-   fillOpacity:.55,
+  L.rectangle([[s.lat-dLat,s.lon-dLon],[s.lat+dLat,s.lon+dLon]],{
+   color:"#d73027",weight:.2,fillColor:"#e33b35",fillOpacity:.55,
    interactive:false
   }).addTo(group);
  });
 
  uncertain.filter(s=>!s.flooded).forEach(s=>{
   L.circleMarker([s.lat,s.lon],{
-   radius:2,
-   color:"#e29a30",
-   weight:.5,
-   fillColor:"#f2a33a",
-   fillOpacity:.6,
-   interactive:false
+   radius:2,color:"#e29a30",weight:.5,fillColor:"#f2a33a",
+   fillOpacity:.6,interactive:false
   }).addTo(group);
  });
 
@@ -970,69 +967,45 @@ function runModel(){
  $("kFlood").textContent=flooded.length.toLocaleString();
  $("kUncertain").textContent=uncertain.length.toLocaleString();
 
- // Approximate count of building centroids near flooded samples.
  const exposed=buildings.filter(f=>{
   try{
    const c=turf.centroid(f).geometry.coordinates;
    return flooded.some(s=>
-    Math.abs(s.lat-c[1])<.0015&&
-    Math.abs(s.lon-c[0])<.0015
+    Math.abs(s.lat-c[1])<.0015&&Math.abs(s.lon-c[0])<.0015
    );
   }catch(e){return false}
  });
-
  $("kExposed").textContent=exposed.length.toLocaleString();
 
- // Approximate sample-cell area, not a validated inundation area.
- const latFactor=Math.cos(centre.lat*Math.PI/180);
- const step=Number($("sampleStep").value);
- const z=Number($("zoom").value);
- const approximatePixelMetres=
-  40075016.686*latFactor/(256*Math.pow(2,z))*step;
-
- const sampleAreaKm2=
-  approximatePixelMetres*approximatePixelMetres/1e6;
-
- const area=flooded.length*sampleAreaKm2;
-
+ const area=flooded.length*(pixelMetres*pixelMetres/1e6);
  $("kModelArea").textContent=fmt(area,3)+" km²";
 
- $("modelStatus").textContent=
-  flooded.length+" samples below threshold "+fmt(threshold,2)+" m.";
+ $("modelStatus").textContent=flooded.length+
+  " samples below threshold "+fmt(threshold,2)+" m.";
 
  $("interpretation").textContent=
   "Screening completed. "+flooded.length+
   " samples fall below the selected threshold of "+fmt(threshold,2)+
   " m. "+uncertain.length+" samples fall within the uncertainty band. "+
   exposed.length+" mapped building centroids are near screened cells. "+
-  "These results are a terrain-threshold approximation and do not represent "+
-  "a connected hydraulic flood extent.";
+  "These are terrain-threshold results, not a connected hydraulic flood extent.";
 
  renderSensitivityChart();
  renderBuildingChart();
  updateValidation();
-
  setStatus("Flood screening completed");
 }
-
 $("runModel").onclick=runModel;
 
-/* =========================================================
- 10. CHARTS
-========================================================= */
+/* CHARTS */
 
 function makeChart(id,type,data,options={}){
  if(charts[id])charts[id].destroy();
-
  charts[id]=new Chart($(id),{
-  type,
-  data,
+  type,data,
   options:{
-   responsive:true,
-   maintainAspectRatio:false,
-   plugins:{
-    legend:{position:"bottom",labels:{font:{size:9},boxWidth:10}}
-   },
+   responsive:true,maintainAspectRatio:false,
+   plugins:{legend:{position:"bottom",labels:{font:{size:9},boxWidth:10}}},
    ...options
   }
  });
@@ -1040,81 +1013,49 @@ function makeChart(id,type,data,options={}){
 
 function histogram(values,bins=12){
  if(!values.length)return {labels:[],counts:[]};
-
- const min=Math.min(...values);
- const max=Math.max(...values);
+ const min=Math.min(...values),max=Math.max(...values);
  const width=(max-min||1)/bins;
  const counts=Array(bins).fill(0);
-
- values.forEach(v=>{
-  const i=Math.min(bins-1,Math.floor((v-min)/width));
-  counts[i]++;
- });
-
+ values.forEach(v=>counts[Math.min(bins-1,Math.floor((v-min)/width))]++);
  return {
-  labels:counts.map((_,i)=>
-   (min+i*width).toFixed(1)+"–"+
-   (min+(i+1)*width).toFixed(1)
-  ),
+  labels:counts.map((_,i)=>(min+i*width).toFixed(1)+"–"+(min+(i+1)*width).toFixed(1)),
   counts
  };
 }
 
 function renderElevationChart(){
  if(!terrainSamples.length)return;
-
  const h=histogram(terrainSamples.map(s=>s.elevation));
-
  makeChart("elevationChart","bar",{
   labels:h.labels,
-  datasets:[{
-   label:"Terrain sample count",
-   data:h.counts,
-   backgroundColor:"#1769aa"
-  }]
+  datasets:[{label:"Terrain sample count",data:h.counts,backgroundColor:"#1769aa"}]
  },{
-  scales:{
-   x:{ticks:{maxRotation:55,minRotation:35}},
-   y:{beginAtZero:true}
-  }
+  scales:{x:{ticks:{maxRotation:55,minRotation:35}},y:{beginAtZero:true}}
  });
 }
 
 function renderSensitivityChart(){
  if(!terrainSamples.length)return;
-
  const base=Number($("waterLevel").value)||0;
  const offsets=[-3,-2,-1,0,1,2,3];
-
  const counts=offsets.map(offset=>
   terrainSamples.filter(s=>s.elevation<=base+offset).length
  );
-
  makeChart("sensitivityChart","line",{
   labels:offsets.map(x=>(base+x).toFixed(1)+" m"),
   datasets:[{
-   label:"Samples below threshold",
-   data:counts,
-   borderColor:"#CE1126",
-   backgroundColor:"#CE112620",
-   fill:true,
-   tension:.25
+   label:"Samples below threshold",data:counts,
+   borderColor:"#CE1126",backgroundColor:"#CE112620",fill:true,tension:.25
   }]
  });
 }
 
 function renderBuildingChart(){
  const total=buildings.length;
- const exposed=Number(
-  $("kExposed").textContent.replace(/,/g,"")
- )||0;
-
+ const exposed=Number($("kExposed").textContent.replace(/,/g,""))||0;
  makeChart("buildingChart","doughnut",{
   labels:["Near screened cells","Other mapped buildings"],
-  datasets:[{
-   data:[exposed,Math.max(0,total-exposed)],
-   backgroundColor:["#CE1126","#1769aa"]
-  }]
+  datasets:[{data:[exposed,Math.max(0,total-exposed)],backgroundColor:["#CE1126","#1769aa"]}]
  });
 }
 
@@ -1124,71 +1065,47 @@ function renderBuildingChart(){
  });
 });
 
-/* =========================================================
- 11. OBSERVED FLOOD FOOTPRINT
-========================================================= */
+/* OBSERVED FLOOD FOOTPRINT */
 
 $("observedFlood").onchange=async e=>{
  const file=e.target.files[0];
  if(!file)return;
-
  try{
   const data=JSON.parse(await file.text());
-
   if(data.type==="Feature"){
-   observedGeoJSON={
-    type:"FeatureCollection",
-    features:[data]
-   };
+   observedGeoJSON={type:"FeatureCollection",features:[data]};
   }else if(data.type==="FeatureCollection"){
    observedGeoJSON=data;
   }else{
    throw new Error("Upload a GeoJSON Feature or FeatureCollection.");
   }
-
   if(observedLayer)map.removeLayer(observedLayer);
-
   observedLayer=L.geoJSON(observedGeoJSON,{
-   style:{
-    color:"#27814b",
-    weight:2,
-    fillColor:"#3aaf60",
-    fillOpacity:.3
-   }
+   style:{color:"#27814b",weight:2,fillColor:"#3aaf60",fillOpacity:.3}
   }).addTo(map);
-
-  $("observationStatus").textContent=
-   observedGeoJSON.features.length+" observed flood feature(s) loaded.";
-
+  $("observationStatus").textContent=observedGeoJSON.features.length+" observed flood feature(s) loaded.";
   updateValidation();
-
  }catch(err){
   alert("Observed GeoJSON error: "+err.message);
  }
 };
 
-/* =========================================================
- 12. APPROXIMATE SPATIAL COMPARISON
-========================================================= */
+/* FOOTPRINT COMPARISON */
 
 function featureAreaKm2(gj){
  try{return turf.area(gj)/1e6}catch(e){return NaN}
 }
 
 function updateValidation(){
-
  if(!observedGeoJSON||!floodCells.length){
-  $("validationText").textContent=
-   "Upload an observed footprint and run the terrain screening.";
+  $("validationText").textContent="Upload an observed footprint and run the terrain screening.";
   return;
  }
 
  const observedArea=featureAreaKm2(observedGeoJSON);
-
  $("kObserved").textContent=fmt(observedArea,3)+" km²";
 
  const flooded=floodCells.filter(s=>s.flooded);
-
  if(!flooded.length){
   $("validationText").textContent="No screened cells to compare.";
   return;
@@ -1196,101 +1113,65 @@ function updateValidation(){
 
  const z=Number($("zoom").value);
  const step=Number($("sampleStep").value);
-
- const cellMetres=
-  40075016.686*Math.cos(centre.lat*Math.PI/180)/
+ const cellMetres=40075016.686*Math.cos(centre.lat*Math.PI/180)/
   (256*Math.pow(2,z))*step;
-
- const dLon=cellMetres/
-  (111320*Math.cos(centre.lat*Math.PI/180))/2;
-
+ const dLon=cellMetres/(111320*Math.cos(centre.lat*Math.PI/180))/2;
  const dLat=cellMetres/111320/2;
 
  const features=flooded.map(s=>turf.polygon([[
-  [s.lon-dLon,s.lat-dLat],
-  [s.lon+dLon,s.lat-dLat],
-  [s.lon+dLon,s.lat+dLat],
-  [s.lon-dLon,s.lat+dLat],
+  [s.lon-dLon,s.lat-dLat],[s.lon+dLon,s.lat-dLat],
+  [s.lon+dLon,s.lat+dLat],[s.lon-dLon,s.lat+dLat],
   [s.lon-dLon,s.lat-dLat]
  ]]));
 
  const modelFC=turf.featureCollection(features);
  const modelArea=featureAreaKm2(modelFC);
-
  $("kModelArea").textContent=fmt(modelArea,3)+" km²";
-
- // Avoid a heavy geometry union on large grids.
- // Export both footprints for exact GIS intersection if necessary.
  $("kIoU").textContent="GIS required";
-
  $("validationText").textContent=
-  "The observed and screened footprint areas are shown. Exact intersection-over-union "+
-  "requires dissolving the screened cells and intersecting the resulting polygons. "+
-  "Use QGIS or another GIS for a robust IoU calculation. The threshold result is not "+
-  "a validated hydraulic simulation.";
+  "Observed and screened footprint areas are displayed. Exact intersection-over-union "+
+  "requires dissolving screened cells and intersecting the resulting polygons. "+
+  "This threshold result is not a validated hydraulic simulation.";
 }
 
-/* =========================================================
- 13. ARRIVAL TIME COMPARISON
-========================================================= */
+/* ARRIVAL TIME */
 
 $("compareTime").onclick=()=>{
  const observed=$("observedTime").value;
  const model=$("modelTime").value;
-
  if(!observed||!model){
-  alert("Enter both observed and externally modelled arrival times.");
-  return;
+  alert("Enter both observed and externally modelled arrival times.");return;
  }
-
- const difference=
-  (new Date(model)-new Date(observed))/60000;
-
+ const difference=(new Date(model)-new Date(observed))/60000;
  $("kTimeDiff").textContent=fmt(Math.abs(difference),0)+" min";
-
  if(difference>0){
-  $("timeResult").textContent=
-   "External model arrival is "+fmt(difference,0)+
-   " minutes later than the observed arrival.";
+  $("timeResult").textContent="External model arrival is "+fmt(difference,0)+" minutes later than the observed arrival.";
  }else if(difference<0){
-  $("timeResult").textContent=
-   "External model arrival is "+fmt(Math.abs(difference),0)+
-   " minutes earlier than the observed arrival.";
+  $("timeResult").textContent="External model arrival is "+fmt(Math.abs(difference),0)+" minutes earlier than the observed arrival.";
  }else{
   $("timeResult").textContent="The two arrival times match.";
  }
 };
 
-/* =========================================================
- 14. EXPORTS
-========================================================= */
+/* EXPORTS */
 
 function downloadFile(filename,content,type){
  const blob=new Blob([content],{type});
  const url=URL.createObjectURL(blob);
  const a=document.createElement("a");
- a.href=url;
- a.download=filename;
- a.click();
+ a.href=url;a.download=filename;a.click();
  setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
 
 $("exportFlood").onclick=()=>{
  if(!floodCells.length){
-  alert("Run flood screening first.");
-  return;
+  alert("Run flood screening first.");return;
  }
 
- const z=Number($("zoom").value);
- const step=Number($("sampleStep").value);
-
- const cellMetres=
-  40075016.686*Math.cos(centre.lat*Math.PI/180)/
+ const z=Number($("zoom").value),step=Number($("sampleStep").value);
+ const cellMetres=40075016.686*Math.cos(centre.lat*Math.PI/180)/
   (256*Math.pow(2,z))*step;
-
- const dLon=cellMetres/
-  (111320*Math.cos(centre.lat*Math.PI/180))/2;
-
+ const dLon=cellMetres/(111320*Math.cos(centre.lat*Math.PI/180))/2;
  const dLat=cellMetres/111320/2;
 
  const features=floodCells.filter(s=>s.flooded).map(s=>({
@@ -1302,30 +1183,30 @@ $("exportFlood").onclick=()=>{
    method:"Terrarium terrain threshold screening",
    status:"Experimental; not a hydraulic flood prediction"
   },
-  geometry:{
-   type:"Polygon",
-   coordinates:[[
-    [s.lon-dLon,s.lat-dLat],
-    [s.lon+dLon,s.lat-dLat],
-    [s.lon+dLon,s.lat+dLat],
-    [s.lon-dLon,s.lat+dLat],
-    [s.lon-dLon,s.lat-dLat]
-   ]]
-  }
+  geometry:{type:"Polygon",coordinates:[[
+   [s.lon-dLon,s.lat-dLat],[s.lon+dLon,s.lat-dLat],
+   [s.lon+dLon,s.lat+dLat],[s.lon-dLon,s.lat+dLat],
+   [s.lon-dLon,s.lat-dLat]
+  ]]}
  }));
 
- downloadFile(
-  "Gambia_Terrain_Flood_Screening.geojson",
-  JSON.stringify({type:"FeatureCollection",features},null,2),
-  "application/geo+json"
- );
+ downloadFile("Gambia_Terrain_Flood_Screening.geojson",
+  JSON.stringify({type:"FeatureCollection",features},null,2),"application/geo+json");
 };
 
 $("exportReport").onclick=()=>{
  const report={
   title:"Gambia Flood Intelligence Explorer",
   produced:new Date().toISOString(),
+  selected_administration:{
+   lga:$("lga").value||null,
+   district:$("district").value||null,
+   ward:$("ward").value||null,
+   ea:$("ea").value||null,
+   selected_ea_features:filteredEAs?.features?.length||0
+  },
   study_centre:centre,
+  study_bounds:getBounds(),
   radius_km:Number($("radius").value),
   terrain_zoom:Number($("zoom").value),
   sample_interval_pixels:Number($("sampleStep").value),
@@ -1351,26 +1232,20 @@ $("exportReport").onclick=()=>{
    "OpenStreetMap completeness varies by area"
   ]
  };
-
- downloadFile(
-  "Gambia_Flood_Screening_Report.json",
-  JSON.stringify(report,null,2),
-  "application/json"
- );
+ downloadFile("Gambia_Flood_Screening_Report.json",
+  JSON.stringify(report,null,2),"application/json");
 };
 
-/* =========================================================
- 15. INITIALISATION
-========================================================= */
+/* STARTUP */
 
 window.addEventListener("load",()=>{
  goLocation();
- setStatus("Ready – terrain sampling available");
- $("demStatus").textContent=
-  "Click LOAD TERRAIN to retrieve online elevation tiles.";
- $("tileStatus").textContent=
-  "Corrected global-pixel coordinate conversion enabled.";
+ setStatus("Loading EA geography…");
+ loadEAGeography();
+ $("demStatus").textContent="Select an LGA, district or ward, then load terrain.";
+ $("tileStatus").textContent="Terrain sampling has not started.";
 });
 </script>
 </body>
 </html>
+
